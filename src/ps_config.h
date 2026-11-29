@@ -3,7 +3,7 @@
  *
  * Settings come from built-in defaults, then a TOML file (see
  * docs/pypi-server.example.toml), then command-line overrides. The same
- * struct is shared by pypi-server and every CLI tool, so tools always agree
+ * struct is shared by pypi_server and every CLI tool, so tools always agree
  * with the server about where things live.
  */
 #ifndef PS_CONFIG_H

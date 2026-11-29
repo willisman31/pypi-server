@@ -217,7 +217,7 @@ PsStatus ps_config_load(PsConfig *config, const char *path, PsBuf *error)
 		}
 		ps_buf_append_str(error, ": ");
 		ps_buf_append_str(error, toml_error.message);
-		return toml_error.status == TOML_ERROR_UNIMPLEMENTED ? PS_ERR_UNIMPLEMENTED : PS_ERR_INVALID;
+		return toml_error.status == TOML_ERROR_NOMEM ? PS_ERR_NOMEM : PS_ERR_INVALID;
 	}
 	status = ps_config_apply(config, root, path, error);
 	toml_free(root);

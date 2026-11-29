@@ -61,7 +61,7 @@ written before the root page that links to them. Distribution files are
 moved with link()+unlink(), which fails instead of replacing an existing
 file. PyPI also refuses to accept the same file name twice.
 
-Because of those two properties, `pypi-admin arrange` and `pypi-admin index`
+Because of those two properties, `pypi_admin arrange` and `pypi_admin index`
 are safe to run while the server is live, for example from a deployment
 script or a cron job.
 
@@ -96,9 +96,10 @@ Errors use RFC 9457 `application/problem+json` (PEP 847).
 
 Existing:
 
-- `pypi-admin`: init, arrange, index, list, config, normalize, inspect, hash
-- `pypi-server --check-config`: validate and print the effective config
-- `toml-decode`: toml-test decoder for the TOML library
+- `pypi_admin`: init, arrange, index, list, config, normalize, inspect, hash
+- `pypi_server --check-config`: validate and print the effective config
+- `pypi_toml`: validate, query and convert any TOML file (check, get, type, keys,
+  json, flat, fmt), and the toml-test decoder (`pypi_toml decode`)
 
 Planned (each a small `cmd/*.c` over the library):
 
@@ -108,11 +109,11 @@ Planned (each a small `cmd/*.c` over the library):
 - A control channel: a UNIX domain socket in the data root speaking a
   line protocol (`status`, `reindex`, `reload`, `stop`), so deployment
   scripts can trigger reindexing or a config reload without signals.
-  `pypi-admin` would get matching `ctl` subcommands.
+  `pypi_admin` would get matching `ctl` subcommands.
 
 ## Roadmap
 
-1. TOML parser (toml-parser/README has the plan), then config loading works.
+1. ~~TOML parser and config loading~~ (done; see toml-parser/README).
 2. `ps_http` request parser + `ps_net` + a single-threaded `ps_httpd` serving
    `simple/` and `packages/` with content negotiation.
 3. Uploads: multipart parser, Basic auth (users in the TOML config, password

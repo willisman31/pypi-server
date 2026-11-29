@@ -1,5 +1,5 @@
 /*
- * pypi_admin.c - pypi-admin, the repository maintenance tool.
+ * pypi_admin.c - pypi_admin, the repository maintenance tool.
  *
  * Arranges uploaded files into the repository layout, regenerates the
  * static Simple API index, and exposes the library's parsers for debugging
@@ -27,7 +27,7 @@
 /* Each fputs() literal stays under the 509 characters C89 guarantees. */
 static void admin_usage(FILE *out)
 {
-	fputs("usage: pypi-admin [options] <command> [arguments]\n"
+	fputs("usage: pypi_admin [options] <command> [arguments]\n"
 		"\n"
 		"options:\n"
 		"  -c, --config FILE     read settings from a TOML file\n"
@@ -358,7 +358,7 @@ static int admin_run(PsConfig *config, const char *command, int argc, char **arg
 	}
 	if(strcmp(command, "version") == 0)
 	{
-		printf("pypi-admin %s\n", PS_VERSION_STRING);
+		printf("pypi_admin %s\n", PS_VERSION_STRING);
 		return ADMIN_EXIT_OK;
 	}
 	if(strcmp(command, "normalize") == 0)
@@ -382,7 +382,7 @@ static int admin_run(PsConfig *config, const char *command, int argc, char **arg
 		return admin_list(config);
 	if(strcmp(command, "config") == 0)
 		return admin_config(config);
-	ps_log(PS_LOG_ERROR, "unknown command '%s' (try 'pypi-admin help')", command);
+	ps_log(PS_LOG_ERROR, "unknown command '%s' (try 'pypi_admin help')", command);
 	return ADMIN_EXIT_USAGE;
 }
 
@@ -395,7 +395,7 @@ int main(int argc, char **argv)
 	PsBuf error;
 	int i;
 
-	ps_log_set_program("pypi-admin");
+	ps_log_set_program("pypi_admin");
 	config_path = NULL;
 	root = NULL;
 	files_url = NULL;
@@ -423,7 +423,7 @@ int main(int argc, char **argv)
 			value = &files_url;
 		else
 		{
-			ps_log(PS_LOG_ERROR, "unknown option '%s' (try 'pypi-admin help')", argv[i]);
+			ps_log(PS_LOG_ERROR, "unknown option '%s' (try 'pypi_admin help')", argv[i]);
 			return ADMIN_EXIT_USAGE;
 		}
 		if(value != NULL)

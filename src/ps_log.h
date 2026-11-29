@@ -1,7 +1,7 @@
 /*
  * ps_log.h - minimal leveled logging to stderr.
  *
- * Messages look like "pypi-admin: warning: <text>". The program name and the
+ * Messages look like "pypi_admin: warning: <text>". The program name and the
  * level threshold are process-wide settings.
  */
 #ifndef PS_LOG_H

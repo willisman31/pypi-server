@@ -9,7 +9,7 @@
 
 #include "ps_log.h"
 
-static const char *ps_log_program = "pypi-server";
+static const char *ps_log_program = "pypi_server";
 static PsLogLevel ps_log_level = PS_LOG_INFO;
 
 void ps_log_set_program(const char *name)

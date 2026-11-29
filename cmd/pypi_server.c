@@ -1,5 +1,5 @@
 /*
- * pypi_server.c - pypi-server, the package index daemon.
+ * pypi_server.c - pypi_server, the package index daemon.
  */
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +16,7 @@
 
 static void server_usage(FILE *out)
 {
-	fputs("usage: pypi-server [options]\n"
+	fputs("usage: pypi_server [options]\n"
 		"\n"
 		"  -c, --config FILE     read settings from a TOML file\n"
 		"  -r, --root DIR        data root\n"
@@ -63,7 +63,7 @@ int main(int argc, char **argv)
 	PsStatus status;
 	PsBuf text;
 
-	ps_log_set_program("pypi-server");
+	ps_log_set_program("pypi_server");
 	config_path = NULL;
 	root = NULL;
 	listen_address = NULL;
@@ -78,7 +78,7 @@ int main(int argc, char **argv)
 		}
 		if(server_is_option(argv[i], "-V", "--version"))
 		{
-			printf("pypi-server %s\n", PS_VERSION_STRING);
+			printf("pypi_server %s\n", PS_VERSION_STRING);
 			return SERVER_EXIT_OK;
 		}
 		if(server_is_option(argv[i], NULL, "--check-config"))

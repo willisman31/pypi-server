@@ -3,8 +3,8 @@
 # Every key is optional; the values shown are the built-in defaults.
 # Command-line options override this file. Unknown tables or keys are errors.
 #
-#   pypi-server -c /etc/pypi-server.toml --check-config
-#   pypi-admin  -c /etc/pypi-server.toml config
+#   pypi_server -c /etc/pypi-server.toml --check-config
+#   pypi_admin  -c /etc/pypi-server.toml config
 
 [server]
 listen = "127.0.0.1"

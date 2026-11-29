@@ -1,14 +1,14 @@
 #!/bin/sh
-# cli_smoke.sh - end-to-end check of pypi-admin against a scratch data root.
+# cli_smoke.sh - end-to-end check of pypi_admin against a scratch data root.
 #
-#   tests/cli_smoke.sh [path/to/pypi-admin]
+#   tests/cli_smoke.sh [path/to/pypi_admin]
 #
 # POSIX sh only. Creates a temporary data root, drops fake distributions in
 # incoming/, arranges them, builds the index, and checks the results.
 
 set -eu
 
-ADMIN=${1:-bin/pypi-admin}
+ADMIN=${1:-bin/pypi_admin}
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/pypi-smoke.XXXXXX")
 trap 'rm -rf "$ROOT"' EXIT INT TERM
 FAILED=0
@@ -78,6 +78,23 @@ if find "$ROOT/simple" -name '.*.tmp.*' | grep -q .; then
 fi
 
 [ "$("$ADMIN" normalize Friendly.Bard)" = "friendly-bard" ] || fail "normalize"
+
+# configuration files
+printf '[server]\nport = 9000\n\n[storage]\nroot = "%s"\n' "$ROOT" > "$ROOT/config.toml"
+"$ADMIN" -c "$ROOT/config.toml" config > "$ROOT/effective.toml" || fail "config: valid file rejected"
+expect_grep '^port = 9000$' "$ROOT/effective.toml"
+expect_grep "^root = \"$ROOT\"\$" "$ROOT/effective.toml"
+"$ADMIN" -q -c "$ROOT/config.toml" list | grep -q friendly-bard || fail "config: storage.root not used"
+printf '[server]\nprot = 9000\n' > "$ROOT/typo.toml"
+if "$ADMIN" -c "$ROOT/typo.toml" config >/dev/null 2>"$ROOT/stderr"; then
+	fail "config: unknown key accepted"
+fi
+expect_grep 'prot' "$ROOT/stderr"
+printf '[server]\nport = 9000\nport = 9001\n' > "$ROOT/broken.toml"
+if "$ADMIN" -c "$ROOT/broken.toml" config >/dev/null 2>"$ROOT/stderr"; then
+	fail "config: invalid TOML accepted"
+fi
+expect_grep 'broken.toml:3:1: key "port" is defined more than once' "$ROOT/stderr"
 "$ADMIN" inspect friendly_bard-1.0-py3-none-any.whl | grep -q 'filetype:  bdist_wheel' || fail "inspect"
 
 if [ "$FAILED" -ne 0 ]; then

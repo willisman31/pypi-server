@@ -17,9 +17,10 @@ A standalone Python package index (PyPI) server for Linux/Unix systems.
 | SHA-256                               | done, tested against NIST vectors     |
 | Repository layout, `arrange`          | done                                  |
 | Static index generation (HTML + JSON) | done; tested end to end with pip 26   |
-| `pypi-admin` CLI                      | done for the commands below           |
-| TOML parser (`toml-parser/`)          | API and toml-test harness only        |
-| Configuration loading                 | written against the TOML API; waits on the parser |
+| `pypi_admin` CLI                      | done for the commands below           |
+| TOML parser (`toml-parser/`)          | done: TOML 1.1.0, passes all of toml-test |
+| `pypi_toml` CLI (validate, query, convert) | done                                  |
+| Configuration loading                 | done                                  |
 | HTTP protocol (`ps_http`)             | response side only; request parser to do |
 | HTTP server (`ps_httpd`)              | stub                                  |
 | Uploads (`POST /legacy/`)             | not started                           |
@@ -27,8 +28,8 @@ A standalone Python package index (PyPI) server for Linux/Unix systems.
 ## Layout
 
     src/            library modules (ps_*.c / ps_*.h), no main()
-    cmd/            program entry points: pypi-server, pypi-admin
-    toml-parser/    standalone TOML v1.1.0 library + toml-test decoder
+    cmd/            program entry points: pypi_server, pypi_admin
+    toml-parser/    standalone TOML v1.1.0 library and the `pypi_toml` CLI
     tests/          unit tests (run-tests) and a CLI smoke test
     docs/           architecture, coding rules, spec digest, example config
 
@@ -37,30 +38,44 @@ docs/architecture.md.
 
 ## Building
 
-    make            # bin/pypi-server, bin/pypi-admin, bin/toml-decode
-    make test       # unit tests + CLI smoke test
+    make            # bin/pypi_server, bin/pypi_admin, bin/pypi_toml
+    make test       # unit tests + CLI smoke tests
     make check      # also: C89/C99/C11/C17/C23, gcc + clang, headers as C++
+    make toml-test  # TOML compliance suite (see toml-parser/README)
 
 No make is needed; any program builds with one compiler call:
 
-    cc -o pypi-admin cmd/pypi_admin.c src/*.c toml-parser/toml.c
+    cc -o pypi_admin cmd/pypi_admin.c src/*.c toml-parser/toml.c
+    cc -o pypi_toml toml-parser/toml_cli.c toml-parser/toml.c
 
 64-bit integers: on LP64 systems (all 64-bit Linux/BSD/macOS) `long` is
 used. Elsewhere, build with
-`-DPS_INT64='long long' -DPS_UINT64='unsigned long long' -DTOML_INT64='long long'`.
+`-DPS_INT64='long long' -DPS_UINT64='unsigned long long' -DTOML_INT64='long long' -DTOML_UINT64='unsigned long long'`.
 
-## Using pypi-admin
+## Using pypi_admin
 
-    pypi-admin -r /srv/pypi init       # create incoming/ packages/ simple/
+    pypi_admin -r /srv/pypi init       # create incoming/ packages/ simple/
     cp dist/* /srv/pypi/incoming/
-    pypi-admin -r /srv/pypi arrange    # incoming/* -> packages/<project>/
-    pypi-admin -r /srv/pypi index      # regenerate simple/
+    pypi_admin -r /srv/pypi arrange    # incoming/* -> packages/<project>/
+    pypi_admin -r /srv/pypi index      # regenerate simple/
     pip install --index-url http://host/simple/ <project>
 
 The generated tree works behind any static web server that maps `/simple/`
-and `/packages/` to those directories, until pypi-server itself can serve
+and `/packages/` to those directories, until pypi_server itself can serve
 it. Other commands: `list`, `config`, `normalize`, `inspect`, `hash`;
-see `pypi-admin help`.
+see `pypi_admin help`.
+
+## Using pypi_toml
+
+`pypi_toml` reads any TOML v1.1.0 file, without the rest of pypi-server. It is
+handy for checking a configuration before a deployment:
+
+    pypi_toml check /etc/pypi-server.toml        # FILE:LINE:COLUMN: message on error
+    pypi_toml get /etc/pypi-server.toml server.port
+    pypi_toml flat /etc/pypi-server.toml         # every value as PATH = value
+    pypi_toml json /etc/pypi-server.toml         # as JSON
+
+Other commands: `type`, `keys`, `fmt`; see `pypi_toml help` and toml-parser/README.
 
 ## References
 

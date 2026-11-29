@@ -1,62 +1,113 @@
 # toml-parser
 
-A TOML v1.1.0 parser in Dependable C (C89 subset). Standalone: it uses only
-the C standard library and nothing from ../src, so `toml.h` + `toml.c` can be
-copied into any project.
+A TOML v1.1.0 parser in Dependable C (C89 subset), and `pypi_toml`, a command
+line tool built on it. Standalone: both use only the C standard library and
+nothing from ../src, so this directory can be copied into any project.
 
-    cc -c toml.c
+    cc -c toml.c                          # the library
+    cc -o pypi_toml toml_cli.c toml.c     # the command line tool
 
 ## Status
 
-- done: public API (toml.h), value tree, accessors, freeing, the toml-test
-  decoder (test/toml_decode.c -> bin/toml-decode)
-- to do: toml_parse(), which currently returns TOML_ERROR_UNIMPLEMENTED
+Complete for TOML v1.1.0:
 
-## API in brief
+- passes all 720 tests of the toml-test suite for 1.1.0 (218 valid, 502
+  invalid documents), also under AddressSanitizer and UBSan
+- fuzzed with libFuzzer (millions of inputs, no crash, no leak)
+- float reading is correctly rounded and float printing is the shortest
+  round-trip form; both checked bit for bit against glibc on random input
+- unit tests in ../tests/test_toml.c, CLI tests in ../tests/toml_cli_smoke.sh
 
-    TomlValue *root = toml_parse(text, length, &error);
-    const TomlValue *port = toml_table_get(toml_table_get(root, "server"), "port");
-    toml_int64 n;
-    if(toml_get_integer(port, &n)) ...
+## Library API in brief
+
+    TomlError error;
+    TomlValue *root = toml_parse_file("server.toml", &error);
+    if(root == NULL)
+        fprintf(stderr, "%lu:%lu: %s\n", error.line, error.column, error.message);
+    toml_int64 port;
+    if(toml_get_integer(toml_lookup(root, "server.port"), &port)) ...
     toml_free(root);
 
-Accessors accept NULL and wrong types, returning NULL / 0, so lookups chain.
-Tables keep document order. Strings carry a length because `"\u0000"` is
-legal.
+- `toml_parse(text, length, &error)` for text in memory (it does not need
+  to end in '\0'); `toml_parse_stream()` and `toml_parse_file()` read first.
+- Accessors accept NULL and wrong types, returning NULL / 0, so lookups
+  chain. `toml_lookup()` takes paths like `servers.alpha.ip`,
+  `"key.with.dots".x` and `users[0].name`.
+- Tables keep document order. Strings carry a length, because `"\u0000"`
+  is legal TOML.
+- `toml_format_integer/float/datetime()` produce TOML/RFC 3339 text, the
+  same whatever the C locale.
 
-## Implementation plan
+Errors carry a status (`TOML_ERROR_SYNTAX`, `_DUPLICATE`, `_RANGE`,
+`_ENCODING`, `_DEPTH`, `_NOMEM`, `_IO`), a 1-based line and column (in
+characters) and a message such as `key "port" is defined more than once`.
 
-1. Input layer: UTF-8 validation (reject overlongs, surrogates, > U+10FFFF),
-   an optional leading BOM, position tracking (line, column) for errors.
-2. Lexing helpers for whitespace, newlines (LF or CRLF; a bare CR is an
-   error) and comments (no control characters except TAB).
-3. Keys: bare, basic-quoted, literal-quoted, dotted with whitespace around
-   the dots.
-4. Values: the four string forms with every 1.1 escape (`\b \t \n \f \r \e
-   \" \\ \xHH \uHHHH \UHHHHHHHH`), integers (decimal/hex/octal/binary,
-   underscores, 64-bit overflow check), floats (strict grammar, inf/nan
-   built without C99 macros, conversion that does not depend on the locale),
-   booleans, the four date/time forms (optional seconds, range checks,
-   fractions truncated to nanoseconds), arrays and inline tables (both
-   multi-line with trailing commas in 1.1).
-5. Table semantics: `[table]`, `[[array of tables]]`, dotted-key implicit
-   tables, using the TOML_FLAG_* bits in toml.c to enforce "defined once",
-   sealed inline tables and static arrays.
-6. Depth limit TOML_MAX_DEPTH for arrays and inline tables, the only places
-   the parser recurses.
+## The `pypi_toml` command
 
-Locale note: strtod() follows LC_NUMERIC, so a program that calls
-setlocale() could parse "1.5" wrongly. The float conversion must be written
-here, or must at least not depend on the decimal-point character.
+    pypi_toml check [-v] FILE...      validate; errors print as FILE:LINE:COLUMN: message
+    pypi_toml get FILE PATH           one value; strings print without quotes
+    pypi_toml type FILE [PATH]        the type: table, array, string, integer, float,
+                                      bool, datetime, datetime-local, date-local, time-local
+    pypi_toml keys FILE [PATH]        keys of a table (as TOML keys) or [N] for arrays
+    pypi_toml json [-t] FILE [PATH]   JSON; -t gives toml-test's tagged JSON
+    pypi_toml flat FILE [PATH]        every value as one "PATH = value" line
+    pypi_toml fmt FILE [PATH]         normalized TOML
+    pypi_toml decode                  toml-test decoder (stdin -> tagged JSON)
+
+FILE may be `-` for standard input. Exit status: 0 success; 1 invalid TOML,
+nothing at PATH, or `keys` on a scalar; 2 usage error, unreadable file or a
+write error. Examples:
+
+    $ pypi_toml check /etc/pypi-server.toml && echo valid
+    $ pypi_toml get /etc/pypi-server.toml server.port
+    8080
+    $ pypi_toml flat Cargo.toml | grep '^dependencies\.'
+    $ PORT=$(pypi_toml get config.toml server.port) || exit 1
+
+`flat` prints paths in the same syntax `get` accepts, so its output can be
+grepped and fed back. `fmt` writes key/value pairs before sub-tables,
+`[[arrays of tables]]` as such, and everything else inline. Its output
+parses to the same data as its input; that is checked on the whole
+toml-test corpus.
+
+## Design notes
+
+- **One pass, no tokenizer.** The parser builds the tree directly. The whole
+  document is checked for well-formed UTF-8 first (no overlongs, surrogates
+  or code points above U+10FFFF), so the rest only deals with ASCII.
+- **Defining tables once.** Every table records how it came to exist:
+  `[header]`, implicitly as the parent of a header, by a dotted key, or
+  inline. Those flags decide what may be added later: a `[header]` may
+  define a table that was only implicit, and may add sub-tables to a
+  dotted-key table but not reopen it; dotted keys may extend implicit and
+  dotted-key tables but not `[header]` tables; inline tables and static
+  arrays are sealed.
+- **Floats without strtod().** strtod() and printf() follow the C locale's
+  decimal point, so a program that calls setlocale() would read `1.5`
+  wrongly. toml.c converts with an exact decimal type (the "simple decimal
+  conversion" also used by Go's strconv): reading rounds correctly, half to
+  even, and printing gives the shortest digits that read back to the same
+  double. Only <float.h> constants are used, no math library functions.
+  Out-of-range floats behave as in Python (`float()`, `tomllib`): `1e400`
+  is `inf`, `-1e400` is `-inf`, and `1e-400` rounds to `0.0`.
+- **Limits.** Nesting of tables and arrays, including dotted keys and
+  headers, is capped at `TOML_MAX_DEPTH` (128). The parser and the freeing
+  code recurse only that deep. Tables with 8 or more keys get a hash index,
+  so large documents stay linear.
+- **Choices the spec leaves open.** A leading BOM is ignored. CRLF inside
+  multi-line strings is kept as is. Invalid dates are rejected, and 60 is
+  accepted as a leap second. Fractional seconds are truncated to
+  nanoseconds. The sign of NaN is not kept.
 
 ## Compliance testing
 
-Install toml-test (https://github.com/toml-lang/toml-test, a Go program),
-then from the repository root:
+With toml-test installed (https://github.com/toml-lang/toml-test, needs Go):
 
-    make bin/toml-decode
-    toml-test test -toml=1.1 -decoder=bin/toml-decode
+    make toml-test
+    # which runs: toml-test test -toml=1.1 -decoder='bin/pypi_toml decode'
 
-`toml-decode` reads TOML on stdin and writes toml-test's tagged JSON
-(`{"type": "integer", "value": "42"}`) to stdout, or an error to stderr
-with a non-zero exit code.
+Without Go, test/run_toml_test.py runs the same corpus with the same
+comparison rules, given a checkout of the toml-test repository:
+
+    git clone https://github.com/toml-lang/toml-test
+    make toml-test TOML_TEST_DIR=toml-test

@@ -154,7 +154,10 @@ Decisions for this implementation:
 - Floats are C `double`. inf/nan are built without C99 macros.
 - Fractional seconds are truncated, not rounded, to nanoseconds.
 - Invalid dates (`2021-02-30`) are rejected.
-- Nesting is limited to `TOML_MAX_DEPTH` (64).
+- Nesting is limited to `TOML_MAX_DEPTH` (128), counting dotted keys and
+  headers as well as arrays and inline tables.
+- Out-of-range floats behave as in Python (`float()`, `tomllib`): too large
+  for a double is +/-inf, too small rounds to +/-0.0.
 
 Easy-to-miss rules: a bare CR is not a newline and is invalid even in
 comments; DEL and C0 controls other than TAB are invalid in comments and
@@ -167,4 +170,4 @@ before a multi-line closing delimiter; `[[a]]` after `a = []` is invalid;
 be reopened with `[header]`.
 
 Compliance: toml-test (https://github.com/toml-lang/toml-test) with
-`toml-test test -toml=1.1 -decoder=bin/toml-decode`.
+`toml-test test -toml=1.1 -decoder='bin/pypi_toml decode'` (`make toml-test`).

@@ -22,8 +22,10 @@ header as C++98.
   never in a `for (...)` header.
 - **No VLAs.** Large buffers have fixed, named sizes (`PS_PATH_MAX`) or are
   heap allocated.
-- **No recursion without a tested hard limit.** The TOML parser recurses
-  with `TOML_MAX_DEPTH`; nothing else recurses.
+- **No recursion without a tested hard limit.** The TOML parser, its free
+  routine and the `pypi_toml` CLI's writers recurse, bounded by `TOML_MAX_DEPTH`:
+  no value is ever created deeper than that (tests/test_toml.c checks the
+  limit). Nothing else recurses.
 - **No identifiers that later standards or C++ reserve**: `true`, `false`,
   `bool`, `inline`, `new`, `delete`, `class`, `this`, `template`, `typeof`,
   and so on. Nothing starts with an underscore.
