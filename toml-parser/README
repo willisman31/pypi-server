@@ -1,0 +1,62 @@
+# toml-parser
+
+A TOML v1.1.0 parser in Dependable C (C89 subset). Standalone: it uses only
+the C standard library and nothing from ../src, so `toml.h` + `toml.c` can be
+copied into any project.
+
+    cc -c toml.c
+
+## Status
+
+- done: public API (toml.h), value tree, accessors, freeing, the toml-test
+  decoder (test/toml_decode.c -> bin/toml-decode)
+- to do: toml_parse(), which currently returns TOML_ERROR_UNIMPLEMENTED
+
+## API in brief
+
+    TomlValue *root = toml_parse(text, length, &error);
+    const TomlValue *port = toml_table_get(toml_table_get(root, "server"), "port");
+    toml_int64 n;
+    if(toml_get_integer(port, &n)) ...
+    toml_free(root);
+
+Accessors accept NULL and wrong types, returning NULL / 0, so lookups chain.
+Tables keep document order. Strings carry a length because `"\u0000"` is
+legal.
+
+## Implementation plan
+
+1. Input layer: UTF-8 validation (reject overlongs, surrogates, > U+10FFFF),
+   an optional leading BOM, position tracking (line, column) for errors.
+2. Lexing helpers for whitespace, newlines (LF or CRLF; a bare CR is an
+   error) and comments (no control characters except TAB).
+3. Keys: bare, basic-quoted, literal-quoted, dotted with whitespace around
+   the dots.
+4. Values: the four string forms with every 1.1 escape (`\b \t \n \f \r \e
+   \" \\ \xHH \uHHHH \UHHHHHHHH`), integers (decimal/hex/octal/binary,
+   underscores, 64-bit overflow check), floats (strict grammar, inf/nan
+   built without C99 macros, conversion that does not depend on the locale),
+   booleans, the four date/time forms (optional seconds, range checks,
+   fractions truncated to nanoseconds), arrays and inline tables (both
+   multi-line with trailing commas in 1.1).
+5. Table semantics: `[table]`, `[[array of tables]]`, dotted-key implicit
+   tables, using the TOML_FLAG_* bits in toml.c to enforce "defined once",
+   sealed inline tables and static arrays.
+6. Depth limit TOML_MAX_DEPTH for arrays and inline tables, the only places
+   the parser recurses.
+
+Locale note: strtod() follows LC_NUMERIC, so a program that calls
+setlocale() could parse "1.5" wrongly. The float conversion must be written
+here, or must at least not depend on the decimal-point character.
+
+## Compliance testing
+
+Install toml-test (https://github.com/toml-lang/toml-test, a Go program),
+then from the repository root:
+
+    make bin/toml-decode
+    toml-test test -toml=1.1 -decoder=bin/toml-decode
+
+`toml-decode` reads TOML on stdin and writes toml-test's tagged JSON
+(`{"type": "integer", "value": "42"}`) to stdout, or an error to stderr
+with a non-zero exit code.

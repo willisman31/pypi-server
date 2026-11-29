@@ -1,0 +1,128 @@
+# PyPI Server
+
+A standalone Python package index (PyPI) server for Linux/Unix systems.
+
+- everything from scratch - there should be 0 external dependencies
+  (only the C standard library and POSIX)
+- written entirely in C89 ("dependable C") - see docs/dependable-c.md
+- modular: every feature is a library module in src/, and the programs in
+  cmd/ are thin wrappers, so new CLI tools for testing and deployment can
+  be built on the same code the server runs
+
+## Status
+
+| Part                                  | State                                 |
+|---------------------------------------|---------------------------------------|
+| Name normalization, file name parsing | done, unit tested                     |
+| SHA-256                               | done, tested against NIST vectors     |
+| Repository layout, `arrange`          | done                                  |
+| Static index generation (HTML + JSON) | done; tested end to end with pip 26   |
+| `pypi-admin` CLI                      | done for the commands below           |
+| TOML parser (`toml-parser/`)          | API and toml-test harness only        |
+| Configuration loading                 | written against the TOML API; waits on the parser |
+| HTTP protocol (`ps_http`)             | response side only; request parser to do |
+| HTTP server (`ps_httpd`)              | stub                                  |
+| Uploads (`POST /legacy/`)             | not started                           |
+
+## Layout
+
+    src/            library modules (ps_*.c / ps_*.h), no main()
+    cmd/            program entry points: pypi-server, pypi-admin
+    toml-parser/    standalone TOML v1.1.0 library + toml-test decoder
+    tests/          unit tests (run-tests) and a CLI smoke test
+    docs/           architecture, coding rules, spec digest, example config
+
+The module map and the rules about which module may depend on which are in
+docs/architecture.md.
+
+## Building
+
+    make            # bin/pypi-server, bin/pypi-admin, bin/toml-decode
+    make test       # unit tests + CLI smoke test
+    make check      # also: C89/C99/C11/C17/C23, gcc + clang, headers as C++
+
+No make is needed; any program builds with one compiler call:
+
+    cc -o pypi-admin cmd/pypi_admin.c src/*.c toml-parser/toml.c
+
+64-bit integers: on LP64 systems (all 64-bit Linux/BSD/macOS) `long` is
+used. Elsewhere, build with
+`-DPS_INT64='long long' -DPS_UINT64='unsigned long long' -DTOML_INT64='long long'`.
+
+## Using pypi-admin
+
+    pypi-admin -r /srv/pypi init       # create incoming/ packages/ simple/
+    cp dist/* /srv/pypi/incoming/
+    pypi-admin -r /srv/pypi arrange    # incoming/* -> packages/<project>/
+    pypi-admin -r /srv/pypi index      # regenerate simple/
+    pip install --index-url http://host/simple/ <project>
+
+The generated tree works behind any static web server that maps `/simple/`
+and `/packages/` to those directories, until pypi-server itself can serve
+it. Other commands: `list`, `config`, `normalize`, `inspect`, `hash`;
+see `pypi-admin help`.
+
+## References
+
+Coding style
+
+- Dependable C (Eskil Steenberg): https://dependablec.org
+
+Python packaging: the living PyPA (Python Packaging Authority) specifications
+are authoritative; the PEPs record history and rationale.
+
+- PyPA specifications index: https://packaging.python.org/en/latest/specifications/
+- Simple repository API (current version 1.4): https://packaging.python.org/en/latest/specifications/simple-repository-api/
+- Name normalization: https://packaging.python.org/en/latest/specifications/name-normalization/
+- File yanking: https://packaging.python.org/en/latest/specifications/file-yanking/
+- Project status markers: https://packaging.python.org/en/latest/specifications/project-status-markers/
+- Index hosted attestations: https://packaging.python.org/en/latest/specifications/index-hosted-attestations/
+- Binary distribution format (wheel): https://packaging.python.org/en/latest/specifications/binary-distribution-format/
+- Source distribution format: https://packaging.python.org/en/latest/specifications/source-distribution-format/
+- Version specifiers: https://packaging.python.org/en/latest/specifications/version-specifiers/
+- Core metadata (current version 2.6): https://packaging.python.org/en/latest/specifications/core-metadata/
+- PyPI legacy upload API (what twine speaks): https://docs.pypi.org/api/upload/
+
+PEPs behind the Simple API, oldest first
+
+- PEP 503 - Simple Repository API (Final): https://peps.python.org/pep-0503/
+- PEP 592 - Adding "Yank" Support to the Simple API (Final): https://peps.python.org/pep-0592/
+- PEP 629 - Versioning PyPI's Simple API (Final): https://peps.python.org/pep-0629/
+- PEP 658 - Serve Distribution Metadata in the Simple Repository API (Accepted): https://peps.python.org/pep-0658/
+- PEP 691 - JSON-based Simple API for Python Package Indexes (Final): https://peps.python.org/pep-0691/
+- PEP 700 - Additional Fields for the Simple API for Package Indexes (Final): https://peps.python.org/pep-0700/
+- PEP 714 - Rename dist-info-metadata in the Simple API (Accepted): https://peps.python.org/pep-0714/
+- PEP 740 - Index support for digital attestations (Final): https://peps.python.org/pep-0740/
+- PEP 792 - Project status markers in the simple index (Final): https://peps.python.org/pep-0792/
+- PEP 833 - Freezing the HTML simple repository API (Final): https://peps.python.org/pep-0833/
+- PEP 847 - Problem Details for the Simple Repository API (Accepted): https://peps.python.org/pep-0847/
+
+Other packaging PEPs
+
+- PEP 427 - The Wheel Binary Package Format 1.0 (Final): https://peps.python.org/pep-0427/
+- PEP 440 - Version Identification and Dependency Specification (Final): https://peps.python.org/pep-0440/
+- PEP 625 - Filename of a Source Distribution (Final): https://peps.python.org/pep-0625/
+- PEP 694 - Upload 2.0 API for Python Package Indexes (Draft): https://peps.python.org/pep-0694/
+- PEP 708 - Extending the Repository API to Mitigate Dependency Confusion Attacks (Rejected; its "tracks" fields are not implemented): https://peps.python.org/pep-0708/
+
+TOML
+
+- TOML v1.1.0 specification (latest, 2025-12-18): https://toml.io/en/v1.1.0
+- ABNF grammar for 1.1.0: https://github.com/toml-lang/toml/blob/1.1.0/toml.abnf
+- Changelog: https://github.com/toml-lang/toml/blob/main/CHANGELOG.md
+- toml-test compliance suite: https://github.com/toml-lang/toml-test
+
+HTTP and data formats
+
+- RFC 9110 - HTTP Semantics: https://www.rfc-editor.org/rfc/rfc9110
+- RFC 9112 - HTTP/1.1: https://www.rfc-editor.org/rfc/rfc9112
+- RFC 7578 - multipart/form-data (uploads): https://www.rfc-editor.org/rfc/rfc7578
+- RFC 7617 - HTTP Basic authentication (twine): https://www.rfc-editor.org/rfc/rfc7617
+- RFC 9457 - Problem Details for HTTP APIs (PEP 847 errors): https://www.rfc-editor.org/rfc/rfc9457
+- RFC 3986 - URI syntax: https://www.rfc-editor.org/rfc/rfc3986
+- RFC 8259 - JSON: https://www.rfc-editor.org/rfc/rfc8259
+- RFC 3339 - timestamps: https://www.rfc-editor.org/rfc/rfc3339
+- RFC 4648 - Base64 (auth headers, upload digests): https://www.rfc-editor.org/rfc/rfc4648
+- FIPS 180-4 - SHA-256: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
+- RFC 1951 / RFC 1952 - DEFLATE and gzip (reading wheels and sdists): https://www.rfc-editor.org/rfc/rfc1951 , https://www.rfc-editor.org/rfc/rfc1952
+- ZIP APPNOTE 6.3.10 (wheels are zip files): https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT

@@ -1,0 +1,28 @@
+# pypi-server configuration (TOML v1.1.0)
+#
+# Every key is optional; the values shown are the built-in defaults.
+# Command-line options override this file. Unknown tables or keys are errors.
+#
+#   pypi-server -c /etc/pypi-server.toml --check-config
+#   pypi-admin  -c /etc/pypi-server.toml config
+
+[server]
+listen = "127.0.0.1"
+port = 8080
+max_upload_size = 104857600   # bytes per file (100 MiB)
+
+[storage]
+root = "."                    # contains incoming/, packages/, simple/
+
+[index]
+# Prefix for distribution links in the generated pages. The default is
+# relative to /simple/<project>/; use an absolute URL when files are served
+# from elsewhere, e.g. "https://files.example.com/packages/".
+files_url = "../../packages/"
+
+# Planned, not read yet:
+#
+# [[users]]
+# name = "uploader"
+# password = "pbkdf2-sha256$<iterations>$<salt>$<hash>"
+# projects = ["*"]             # projects this user may upload to
